@@ -59,7 +59,8 @@ class ClaimApiTest {
     void keepsTheClaimedPriceAfterTheTicketTypeChanges() throws Exception {
         claim(1, 2, 2, "Ama Mensah");
         mockMvc.perform(put("/api/events/1/ticket-types/2").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Late bird\",\"price\":120.00,\"capacity\":50}"));
+                        .content("{\"name\":\"Late bird\",\"price\":120.00,\"capacity\":50}"))
+                .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/claims/1"))
                 .andExpect(jsonPath("$.ticketTypeName").value("Early bird"))
