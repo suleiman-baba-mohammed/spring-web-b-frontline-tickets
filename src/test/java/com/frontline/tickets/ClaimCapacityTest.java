@@ -9,6 +9,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.UUID;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -26,6 +28,7 @@ class ClaimCapacityTest {
         String body = "{\"ticketTypeId\":" + ticketTypeId + ",\"quantity\":" + quantity
                 + ",\"buyerName\":\"Ama Mensah\"}";
         return mockMvc.perform(post("/api/events/" + eventId + "/claims")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 

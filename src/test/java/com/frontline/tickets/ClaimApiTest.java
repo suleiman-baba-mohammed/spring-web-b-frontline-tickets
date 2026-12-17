@@ -9,6 +9,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.UUID;
+
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -28,6 +30,7 @@ class ClaimApiTest {
         String body = "{\"ticketTypeId\":" + ticketTypeId + ",\"quantity\":" + quantity
                 + ",\"buyerName\":\"" + buyerName + "\"}";
         return mockMvc.perform(post("/api/events/" + eventId + "/claims")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -66,7 +69,8 @@ class ClaimApiTest {
 
     @Test
     void rejectsAnInvalidClaimWithFieldDetail() throws Exception {
-        mockMvc.perform(post("/api/events/1/claims").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/events/1/claims").header("Idempotency-Key", "ama-claim-001")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":0,\"buyerName\":\" \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.ticketTypeId").exists())
