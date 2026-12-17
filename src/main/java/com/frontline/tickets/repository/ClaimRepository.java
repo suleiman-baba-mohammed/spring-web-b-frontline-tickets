@@ -42,7 +42,7 @@ public class ClaimRepository {
         Long id = c.getId() != null ? c.getId() : sequence.incrementAndGet();
         Claim saved = new Claim(id, c.getEventId(), c.getEventName(), c.getTicketTypeId(), c.getTicketTypeName(),
                 c.getUnitPrice(), c.getQuantity(), c.getBuyerName(), c.getStatus(), c.getClaimedAt(),
-                c.getCancelledAt());
+                c.getCancelledAt(), c.getIdempotencyKey());
         store.put(id, saved);
         return saved;
     }

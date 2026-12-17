@@ -1,6 +1,7 @@
 package com.frontline.tickets.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.frontline.tickets.exception.ConflictException;
 import com.frontline.tickets.exception.ErrorCode;
 import com.frontline.tickets.exception.InvalidFieldException;
 import com.frontline.tickets.exception.NotFoundException;
@@ -49,6 +50,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SoldOutException.class)
     public ResponseEntity<ApiError> soldOut(SoldOutException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of(), ex.getCode(), ex.getRemaining());
+    }
+
+    // SoldOutException has its own handler above, because it also reports what is left.
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiError> conflict(ConflictException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of(), ex.getCode(), null);
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {

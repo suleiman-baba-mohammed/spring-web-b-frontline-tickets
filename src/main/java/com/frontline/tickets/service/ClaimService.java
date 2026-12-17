@@ -17,29 +17,62 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ClaimService {
+
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+    static final int MAX_KEY_LENGTH = 255;
 
     private final ClaimRepository claims;
     private final EventService events;
     private final TicketTypeService ticketTypes;
     private final TicketTypeLocks locks;
+    private final IdempotencyKeyStore keys;
     private final ClaimProperties properties;
     private final Clock clock;
 
     public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes,
-                        TicketTypeLocks locks, ClaimProperties properties, Clock clock) {
+                        TicketTypeLocks locks, IdempotencyKeyStore keys, ClaimProperties properties, Clock clock) {
         this.claims = claims;
         this.events = events;
         this.ticketTypes = ticketTypes;
         this.locks = locks;
+        this.keys = keys;
         this.properties = properties;
         this.clock = clock;
     }
 
-    public ClaimResponse create(Long eventId, ClaimRequest request) {
+    /**
+     * Claims tickets once per Idempotency-Key: validate, reserve the key, then issue. A retry
+     * with the same key and request gets the original response; nothing is issued twice.
+     */
+    public ClaimOutcome create(Long eventId, String idempotencyKey, ClaimRequest request) {
+        requireValidKey(idempotencyKey);
         requireWithinMaxQuantity(request.quantity());
+        ClaimFingerprint fingerprint = new ClaimFingerprint(eventId, request.ticketTypeId(), request.quantity(),
+                request.buyerName().trim());
+
+        Optional<ClaimResponse> original = keys.reserve(idempotencyKey, fingerprint);
+        if (original.isPresent()) {
+            return new ClaimOutcome(original.get(), true);
+        }
+        boolean claimIssued = false;
+        try {
+            ClaimResponse created = issue(eventId, idempotencyKey, request);
+            claimIssued = true;
+            keys.complete(idempotencyKey, fingerprint, created);
+            return new ClaimOutcome(created, false);
+        } finally {
+            // Any failure before the claim was saved, expected or not, frees the key for a retry.
+            if (!claimIssued) {
+                keys.release(idempotencyKey, fingerprint);
+            }
+        }
+    }
+
+    private ClaimResponse issue(Long eventId, String idempotencyKey, ClaimRequest request) {
         Event event = events.find(eventId);
         Long ticketTypeId = request.ticketTypeId();
         // Checked before locking, so an unknown id never gets a lock of its own.
@@ -53,7 +86,7 @@ public class ClaimService {
             }
             return claims.save(new Claim(null, eventId, event.getName(), ticketTypeId, ticketType.getName(),
                     ticketType.getPrice(), request.quantity(), request.buyerName().trim(), ClaimStatus.CONFIRMED,
-                    Instant.now(clock), null));
+                    Instant.now(clock), null, idempotencyKey));
         });
         return toResponse(saved);
     }
@@ -75,6 +108,20 @@ public class ClaimService {
                 ? claims.findAll()
                 : claims.findByBuyerNameIgnoringCase(buyerName.trim());
         return found.stream().map(ClaimService::toResponse).toList();
+    }
+
+    // Checked by hand: Bean Validation on a header would change how body errors are reported.
+    private void requireValidKey(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            throw new InvalidFieldException(IDEMPOTENCY_KEY_HEADER, "is required");
+        }
+        if (idempotencyKey.isBlank()) {
+            throw new InvalidFieldException(IDEMPOTENCY_KEY_HEADER, "must not be blank");
+        }
+        if (idempotencyKey.length() > MAX_KEY_LENGTH) {
+            throw new InvalidFieldException(IDEMPOTENCY_KEY_HEADER,
+                    "must be at most " + MAX_KEY_LENGTH + " characters");
+        }
     }
 
     // The maximum comes from configuration, which Bean Validation annotations cannot read.

@@ -6,5 +6,7 @@ package com.frontline.tickets.exception;
  */
 public enum ErrorCode {
     SOLD_OUT,
-    TICKET_TYPE_NOT_IN_EVENT
+    REQUEST_IN_PROGRESS,
+    TICKET_TYPE_NOT_IN_EVENT,
+    IDEMPOTENCY_KEY_REUSED
 }
