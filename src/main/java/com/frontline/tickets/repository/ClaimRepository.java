@@ -1,6 +1,7 @@
 package com.frontline.tickets.repository;
 
 import com.frontline.tickets.model.Claim;
+import com.frontline.tickets.model.ClaimStatus;
 import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
@@ -26,6 +27,13 @@ public class ClaimRepository {
 
     public List<Claim> findByBuyerNameIgnoringCase(String buyerName) {
         return findAll().stream().filter(c -> c.getBuyerName().equalsIgnoreCase(buyerName)).toList();
+    }
+
+    public int claimedQuantity(Long ticketTypeId) {
+        return store.values().stream()
+                .filter(c -> c.getTicketTypeId().equals(ticketTypeId) && c.getStatus() == ClaimStatus.CONFIRMED)
+                .mapToInt(Claim::getQuantity)
+                .sum();
     }
 
     public Optional<Claim> findById(Long id) { return Optional.ofNullable(store.get(id)); }
