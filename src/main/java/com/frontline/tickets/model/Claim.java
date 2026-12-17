@@ -53,4 +53,10 @@ public class Claim {
     public String getIdempotencyKey() { return idempotencyKey; }
 
     public BigDecimal getTotalPrice() { return unitPrice.multiply(BigDecimal.valueOf(quantity)); }
+
+    /** A copy of this claim marked cancelled at the given time; this claim is left unchanged. */
+    public Claim cancel(Instant at) {
+        return new Claim(id, eventId, eventName, ticketTypeId, ticketTypeName, unitPrice, quantity, buyerName,
+                ClaimStatus.CANCELLED, claimedAt, at, idempotencyKey);
+    }
 }

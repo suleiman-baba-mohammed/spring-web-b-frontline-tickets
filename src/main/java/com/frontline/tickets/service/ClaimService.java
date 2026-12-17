@@ -92,8 +92,30 @@ public class ClaimService {
     }
 
     public ClaimResponse get(Long claimId) {
+        return toResponse(findClaim(claimId));
+    }
+
+    /**
+     * Cancels a claim so its tickets go back on sale. Cancelling a cancelled claim changes
+     * nothing, so a repeated request is safe without an Idempotency-Key. The Idempotency-Key
+     * stays with the claim, so buying again needs a new key.
+     */
+    public ClaimResponse cancel(Long claimId) {
+        Long ticketTypeId = findClaim(claimId).getTicketTypeId();
+        // The same lock as claiming, so no claim can count these tickets while they are being returned.
+        Claim result = locks.withLock(ticketTypeId, () -> {
+            // Read again inside the lock: another cancellation may have finished since the read above.
+            Claim claim = findClaim(claimId);
+            if (claim.getStatus() == ClaimStatus.CANCELLED) {
+                return claim;
+            }
+            return claims.save(claim.cancel(Instant.now(clock)));
+        });
+        return toResponse(result);
+    }
+
+    private Claim findClaim(Long claimId) {
         return claims.findById(claimId)
-                .map(ClaimService::toResponse)
                 .orElseThrow(() -> new NotFoundException("Claim " + claimId + " not found"));
     }
 
