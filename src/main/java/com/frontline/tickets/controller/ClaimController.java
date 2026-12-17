@@ -29,9 +29,11 @@ public class ClaimController {
     @PostMapping("/events/{eventId}/claims")
     @Operation(summary = "Claim tickets of one ticket type for an event")
     @ApiResponse(responseCode = "201", description = "Claim issued; Location points to /api/claims/{id}")
-    @ApiResponse(responseCode = "400", description = "Invalid body, with one entry per field",
+    @ApiResponse(responseCode = "400", description = "Invalid body or quantity above the maximum, one entry per field",
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "Unknown event",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not enough tickets left (SOLD_OUT, with remaining)",
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "422", description = "Ticket type is not part of this event (TICKET_TYPE_NOT_IN_EVENT)",
             content = @Content(schema = @Schema(implementation = ApiError.class)))

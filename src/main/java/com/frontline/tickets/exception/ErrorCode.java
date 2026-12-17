@@ -5,5 +5,6 @@ package com.frontline.tickets.exception;
  * so clients can act on it without parsing the message text.
  */
 public enum ErrorCode {
+    SOLD_OUT,
     TICKET_TYPE_NOT_IN_EVENT
 }
