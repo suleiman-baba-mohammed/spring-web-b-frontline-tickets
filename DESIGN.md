@@ -146,10 +146,17 @@ claim.
 2. The winner takes the lock for its ticket type. Inside the lock it reads the ticket
    type's current capacity, price and name, adds up the tickets already claimed, checks
    `claimed + quantity <= capacity` and saves the claim.
-3. Cancellation takes the same lock, because it changes the claimed count.
+3. Cancellation takes the same lock and reads the claim again inside it. However many
+   cancel requests arrive at once, the claim is cancelled once, and every caller gets the
+   same `cancelledAt`. Cancelling only lowers the claimed count, so it could never cause
+   overselling; the lock is what makes a repeated cancel change nothing.
 
 Claims on different ticket types never wait for each other. The claimed count is worked out
 from the stored claims, so `TicketType` and its responses do not change.
+
+The availability endpoint reads without the lock. Its numbers are a snapshot for display
+and may be out of date a moment later; claiming always checks capacity again under the
+lock, so a stale snapshot can never cause overselling.
 
 ## Sold out
 
@@ -183,7 +190,7 @@ existing 400 and 404 bodies stay exactly as they are today:
 | Status | `code` | When |
 | --- | --- | --- |
 | 400 | – | Missing or invalid `Idempotency-Key`; invalid body; one entry per field in `fields` |
-| 404 | – | Unknown event or claim |
+| 404 | – | Unknown event, claim, or (for availability) ticket type |
 | 409 | `SOLD_OUT` | Not enough tickets left; will not clear by retrying |
 | 409 | `REQUEST_IN_PROGRESS` | Same key still being processed; clears by retrying |
 | 422 | `TICKET_TYPE_NOT_IN_EVENT` | `ticketTypeId` is unknown or belongs to another event |
@@ -258,5 +265,9 @@ Hand-computed expected values; every test starts from the starter's sample data.
   them.
 - A hung request blocks its key for up to the timeout plus one cleanup interval (90 seconds
   by default).
+- If a hung request wakes up and saves its claim after its key was removed and a retry has
+  already claimed, the buyer holds two claims for one key. This is the price of any time
+  limit on unfinished keys; without one, a hung request would block its buyer for ever. A
+  claim takes milliseconds, so a request has to stall for over a minute first.
 - Lock objects for deleted ticket types stay in memory. They are a few bytes each and are
   never used again.
