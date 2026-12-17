@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Availability")
+@Tag(name = "Availability", description = "See how many tickets of a type are still on sale")
 public class AvailabilityController {
 
     private final AvailabilityService service;
