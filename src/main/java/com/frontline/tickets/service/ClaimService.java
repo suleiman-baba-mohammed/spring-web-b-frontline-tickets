@@ -82,7 +82,7 @@ public class ClaimService {
             TicketType ticketType = findTicketType(eventId, ticketTypeId);
             int remaining = Math.max(0, ticketType.getCapacity() - claims.claimedQuantity(ticketTypeId));
             if (request.quantity() > remaining) {
-                throw new SoldOutException(ticketTypeId, ticketType.getName(), request.quantity(), remaining);
+                throw new SoldOutException(ticketType.getName(), remaining);
             }
             return claims.save(new Claim(null, eventId, event.getName(), ticketTypeId, ticketType.getName(),
                     ticketType.getPrice(), request.quantity(), request.buyerName().trim(), ClaimStatus.CONFIRMED,
