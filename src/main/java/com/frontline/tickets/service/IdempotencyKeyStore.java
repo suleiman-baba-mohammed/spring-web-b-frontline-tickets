@@ -48,12 +48,12 @@ public class IdempotencyKeyStore {
             return Optional.empty();
         }
         if (!existing.fingerprint().equals(fingerprint)) {
-            throw new IdempotencyKeyReusedException(key);
+            throw new IdempotencyKeyReusedException();
         }
         if (existing instanceof Completed completed) {
             return Optional.of(completed.response());
         }
-        throw new RequestInProgressException(key);
+        throw new RequestInProgressException();
     }
 
     /** Records the response of a claim that was made, kept for as long as the claim exists. */
