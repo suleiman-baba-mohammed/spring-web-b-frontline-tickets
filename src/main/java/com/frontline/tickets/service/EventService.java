@@ -34,7 +34,7 @@ public class EventService {
         events.deleteById(id);
     }
 
-    private Event find(Long id) {
+    Event find(Long id) {
         return events.findById(id).orElseThrow(() -> new NotFoundException("Event " + id + " not found"));
     }
 
