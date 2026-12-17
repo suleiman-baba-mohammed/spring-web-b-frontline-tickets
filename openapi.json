@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Frontline Tickets API",
-    "description": "Events, their ticket types, and ticket claims. Claiming is retry-safe: send an Idempotency-Key header, and a retry with the same key returns the original claim instead of issuing tickets twice. Prices are in Ghana cedis (GHS). Errors share one body shape; 409 and 422 also carry a code saying which rule was broken.",
+    "description": "Events, their ticket types, and ticket claims. Claiming is retry-safe: send an Idempotency-Key header, and a retry with the same key returns the original claim instead of issuing tickets twice. Prices are in Ghana cedis (GHS). Every error the API raises itself has the same body shape; 409 and 422 also carry a code saying which rule was broken.",
     "version": "1.0.0"
   },
   "servers": [
