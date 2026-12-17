@@ -86,4 +86,13 @@ public class ClaimController {
     @ApiResponse(responseCode = "404", description = "Unknown claim",
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ClaimResponse get(@PathVariable Long claimId) { return service.get(claimId); }
+
+    @PostMapping("/claims/{claimId}/cancellation")
+    @Operation(summary = "Cancel a claim, returning its tickets to sale",
+            description = "Cancelling a claim that is already cancelled changes nothing and returns it as it is, "
+                    + "so no Idempotency-Key is needed. To buy again after cancelling, send a new key.")
+    @ApiResponse(responseCode = "200", description = "The claim, now CANCELLED")
+    @ApiResponse(responseCode = "404", description = "Unknown claim",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public ClaimResponse cancel(@PathVariable Long claimId) { return service.cancel(claimId); }
 }
