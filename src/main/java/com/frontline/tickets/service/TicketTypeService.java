@@ -9,6 +9,7 @@ import com.frontline.tickets.repository.TicketTypeRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class TicketTypeService {
@@ -45,9 +46,13 @@ public class TicketTypeService {
 
     private TicketType find(Long eventId, Long id) {
         requireEvent(eventId);
-        return ticketTypes.findById(id)
-                .filter(t -> t.getEventId().equals(eventId))
+        return findInEvent(eventId, id)
                 .orElseThrow(() -> new NotFoundException("Ticket type " + id + " not found for event " + eventId));
+    }
+
+    // Returns empty instead of throwing, so claims can answer 422 for a ticket type named in the body.
+    Optional<TicketType> findInEvent(Long eventId, Long id) {
+        return ticketTypes.findById(id).filter(t -> t.getEventId().equals(eventId));
     }
 
     private void requireEvent(Long eventId) {
