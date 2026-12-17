@@ -156,5 +156,5 @@ passed even with the lock removed. Changing one word in `openapi.json` likewise 
 an endpoint, start the application and export the spec again:
 
 ```bash
-curl -s http://localhost:8080/v3/api-docs | python -m json.tool > openapi.json
+curl -s http://localhost:8080/v3/api-docs | python -m json.tool --indent 2 > openapi.json
 ```
