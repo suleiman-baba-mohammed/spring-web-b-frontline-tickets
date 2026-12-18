@@ -176,9 +176,9 @@ public class ClaimService {
                 .orElseThrow(() -> new TicketTypeNotInEventException(eventId, ticketTypeId));
     }
 
-    static ClaimResponse toResponse(Claim c) {
-        return new ClaimResponse(c.getId(), c.getEventId(), c.getEventName(), c.getTicketTypeId(),
-                c.getTicketTypeName(), c.getUnitPrice(), c.getQuantity(), c.getTotalPrice(), c.getBuyerName(),
-                c.getStatus(), c.getClaimedAt(), c.getCancelledAt());
+    static ClaimResponse toResponse(Claim claim) {
+        return new ClaimResponse(claim.getId(), claim.getEventId(), claim.getEventName(), claim.getTicketTypeId(),
+                claim.getTicketTypeName(), claim.getUnitPrice(), claim.getQuantity(), claim.getTotalPrice(),
+                claim.getBuyerName(), claim.getStatus(), claim.getClaimedAt(), claim.getCancelledAt());
     }
 }
