@@ -966,6 +966,7 @@
         },
         "required": [
           "buyerName",
+          "quantity",
           "ticketTypeId"
         ]
       },

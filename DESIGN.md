@@ -77,7 +77,7 @@ The key here is kept short for readability; real clients send a freshly generate
 | --- | --- | --- |
 | `Idempotency-Key` header | Present, not blank, at most 255 characters | 400 |
 | `ticketTypeId` | Required; must be a ticket type of the event in the path | 400 if missing, 422 if not in this event |
-| `quantity` | At least 1, at most `frontline.claims.max-quantity` (default 100) | 400 with field detail |
+| `quantity` | Required; at least 1, at most `frontline.claims.max-quantity` (default 100) | 400 with field detail |
 | `buyerName` | Not blank, at most 100 characters; trimmed before use | 400 with field detail |
 
 The maximum quantity is checked in the service, because annotation values are fixed at
