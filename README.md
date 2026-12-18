@@ -21,7 +21,7 @@ Needs JDK 21 and Maven.
 
 ```bash
 mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs all 75 tests
+mvn test                 # runs all 76 tests
 ```
 
 The interactive API description is at `http://localhost:8080/swagger-ui.html`.
@@ -116,6 +116,7 @@ files). Six existing source files were changed, each by adding to it:
 | `ClaimCancellationTest` | 7 | Cancelling, cancelling twice, 404, history kept, replay after cancelling |
 | `ClaimConcurrencyTest` | 4 | Races: buyers for the last seats, one key sent at once, cancels racing claims, one claim cancelled at once |
 | `StuckKeyCleanupTest` | 5 | The scheduled clean-up, with fixed clocks instead of waiting |
+| `ClaimAfterKeyTimeoutTest` | 1 | A request that hung past the timeout and wakes after its retry claimed replays that claim |
 | `AvailabilityApiTest` | 8 | The numbers before and after claims, cancellation and a capacity cut; 404s |
 | `OpenApiSpecTest` | 5 | The contract's status codes and error codes, and that `openapi.json` matches the code |
 
@@ -132,6 +133,7 @@ each protection was switched off and the matching test run three times:
 | The per-ticket-type lock on claiming | 20 buyers were issued 20 tickets for 5 seats (expected 5) |
 | The atomic `putIfAbsent` that reserves a key | One request sent 20 times at once bought all 5 seats |
 | The lock on cancelling | One claim was cancelled 20 times (expected once) |
+| The key check inside the claim lock | A request that hung past the timeout made a second claim for its key |
 
 With each protection back in place, every test passes. The cancel test slows the saving of a
 cancellation by 50 ms on purpose: without that, the race was too narrow to hit and the test
@@ -142,11 +144,9 @@ passed even with the lock removed. Changing one word in `openapi.json` likewise 
 
 - **Coverage is not measured.** No coverage tool is in the build; adding one would be a new
   dependency. Every new endpoint, status code and error code has at least one test.
-- **A truly hung request.** The clean-up is tested with fixed clocks; no test hangs a real
-  request for a minute. The scheduling itself is exercised only by the application starting
-  with it switched on.
-- **The two-claims-for-one-key case** that a hung request can cause is a known limitation
-  (see [DESIGN.md](DESIGN.md#limitations)) and has no test.
+- **A real minute's wait.** The clean-up is tested with fixed clocks, and a hung request by
+  pausing it just before the lock; no test waits a real minute. The scheduling itself is
+  exercised only by the application starting with it switched on.
 - **More than one running copy** of the application, and load beyond 25 threads.
 - Malformed JSON keeps Spring's default response, as in the starter, and is not tested.
 

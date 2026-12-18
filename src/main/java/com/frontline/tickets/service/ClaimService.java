@@ -3,6 +3,7 @@ package com.frontline.tickets.service;
 import com.frontline.tickets.config.ClaimProperties;
 import com.frontline.tickets.dto.ClaimRequest;
 import com.frontline.tickets.dto.ClaimResponse;
+import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidFieldException;
 import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
@@ -58,37 +59,54 @@ public class ClaimService {
         if (original.isPresent()) {
             return new ClaimOutcome(original.get(), true);
         }
-        boolean claimIssued = false;
+        boolean keyCompleted = false;
         try {
-            ClaimResponse created = issue(eventId, idempotencyKey, request);
-            claimIssued = true;
-            keys.complete(idempotencyKey, fingerprint, created);
-            return new ClaimOutcome(created, false);
+            ClaimOutcome outcome = issue(eventId, idempotencyKey, fingerprint, request);
+            keys.complete(idempotencyKey, fingerprint, outcome.claim());
+            keyCompleted = true;
+            return outcome;
         } finally {
-            // Any failure before the claim was saved, expected or not, frees the key for a retry.
-            if (!claimIssued) {
+            // Any failure before a claim was made or found, expected or not, frees the key for a retry.
+            if (!keyCompleted) {
                 keys.release(idempotencyKey, fingerprint);
             }
         }
     }
 
-    private ClaimResponse issue(Long eventId, String idempotencyKey, ClaimRequest request) {
+    private ClaimOutcome issue(Long eventId, String idempotencyKey, ClaimFingerprint fingerprint,
+                               ClaimRequest request) {
         Event event = events.find(eventId);
         Long ticketTypeId = request.ticketTypeId();
         // Checked before locking, so an unknown id never gets a lock of its own.
         findTicketType(eventId, ticketTypeId);
-        Claim saved = locks.withLock(ticketTypeId, () -> {
+        return locks.withLock(ticketTypeId, () -> {
+            // A request that hung past the timeout lost its key to the clean-up, so its retry may have
+            // claimed already. A retry is the same request, so it waits on this same lock: checking for
+            // the key here, in the same step as the save, means the second of the two replays the first.
+            Optional<Claim> earlier = claims.findByIdempotencyKey(idempotencyKey);
+            if (earlier.isPresent()) {
+                return replay(earlier.get(), fingerprint);
+            }
             // Read again inside the lock: a PUT may have changed capacity or price since the check above.
             TicketType ticketType = findTicketType(eventId, ticketTypeId);
             int remaining = Math.max(0, ticketType.getCapacity() - claims.claimedQuantity(ticketTypeId));
             if (request.quantity() > remaining) {
                 throw new SoldOutException(ticketType.getName(), remaining);
             }
-            return claims.save(new Claim(null, eventId, event.getName(), ticketTypeId, ticketType.getName(),
+            Claim saved = claims.save(new Claim(null, eventId, event.getName(), ticketTypeId, ticketType.getName(),
                     ticketType.getPrice(), request.quantity(), request.buyerName().trim(), ClaimStatus.CONFIRMED,
                     Instant.now(clock), null, idempotencyKey));
+            return new ClaimOutcome(toResponse(saved), false);
         });
-        return toResponse(saved);
+    }
+
+    private static ClaimOutcome replay(Claim earlier, ClaimFingerprint fingerprint) {
+        ClaimFingerprint earlierRequest = new ClaimFingerprint(earlier.getEventId(), earlier.getTicketTypeId(),
+                earlier.getQuantity(), earlier.getBuyerName());
+        if (!earlierRequest.equals(fingerprint)) {
+            throw new IdempotencyKeyReusedException();
+        }
+        return new ClaimOutcome(toResponse(earlier), true);
     }
 
     public ClaimResponse get(Long claimId) {

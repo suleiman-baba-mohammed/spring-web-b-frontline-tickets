@@ -38,6 +38,10 @@ public class ClaimRepository {
 
     public Optional<Claim> findById(Long id) { return Optional.ofNullable(store.get(id)); }
 
+    public Optional<Claim> findByIdempotencyKey(String idempotencyKey) {
+        return store.values().stream().filter(c -> c.getIdempotencyKey().equals(idempotencyKey)).findFirst();
+    }
+
     public Claim save(Claim c) {
         Long id = c.getId() != null ? c.getId() : sequence.incrementAndGet();
         Claim saved = new Claim(id, c.getEventId(), c.getEventName(), c.getTicketTypeId(), c.getTicketTypeName(),

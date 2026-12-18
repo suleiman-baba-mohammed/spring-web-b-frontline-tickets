@@ -89,11 +89,12 @@ compile time and cannot read configuration.
    Any failure is a 400, and no key is reserved.
 2. Reserve the key (see Retry behaviour). A replay, 422 or 409 is answered here.
 3. Look up the event (404 if unknown) and the ticket type (422 if not in this event).
-4. Lock the ticket type and check capacity (409 if sold out).
+4. Lock the ticket type. If a claim with this key was saved meanwhile, replay it; otherwise
+   check capacity (409 if sold out).
 5. Save the claim with its key, and answer 201.
 
-Whatever happens after step 2, a `finally` block releases the key unless step 5 saved a
-claim, so no failure, expected or not, leaves a key stuck.
+Whatever happens after step 2, a `finally` block releases the key unless a claim was saved
+or found, so no failure, expected or not, leaves a key stuck.
 
 ### Cancelling a claim
 
@@ -121,7 +122,7 @@ a joined string: the event id from the path, `ticketTypeId`, `quantity` and the 
 | Same key, different request | 422 `IDEMPOTENCY_KEY_REUSED`; nothing is issued |
 | Same key, first request still being processed | 409 `REQUEST_IN_PROGRESS`; the client should retry shortly |
 | Same key, first request ended without a claim (404, 409, 422 or an unexpected error) | The key was released, so the request is processed as new |
-| Same key, first request hung for over 1 minute | The scheduled job removed the key, so the request is processed as new |
+| Same key, first request hung for over 1 minute | The scheduled job removed the key, so the request is processed as new; if the hung request wakes up later, it finds that claim and replays it instead of claiming again |
 | Request fails validation (400) | The key is never reserved; nothing is saved |
 
 A key that made a claim is never released or expired, so a retry can never create a second
@@ -145,7 +146,11 @@ claim.
    replayed even if its ticket type is deleted before the retry arrives.
 2. The winner takes the lock for its ticket type. Inside the lock it reads the ticket
    type's current capacity, price and name, adds up the tickets already claimed, checks
-   `claimed + quantity <= capacity` and saves the claim.
+   `claimed + quantity <= capacity` and saves the claim. Before that, still inside the lock,
+   it looks for a claim already saved with its key. Only a request that hung past the
+   timeout can find one, because the clean-up freed its key and its retry claimed. A retry
+   is the same request, so it waits on the same lock, and the second of the two replays the
+   first instead of saving another claim.
 3. Cancellation takes the same lock and reads the claim again inside it. However many
    cancel requests arrive at once, the claim is cancelled once, and every caller gets the
    same `cancelledAt`. Cancelling only lowers the claimed count, so it could never cause
@@ -246,7 +251,7 @@ Hand-computed expected values; every test starts from the starter's sample data.
 | Capacity | The last ticket succeeds; one more is 409 `SOLD_OUT` with `remaining`; all or nothing; a capacity cut below the number already claimed leaves those claims valid and refuses new ones |
 | Retry | The same request twice gives one claim, the same body and `Location`, and `Idempotent-Replayed: true`; the same key with a different request is 422; a key is released after a sold out, so a retry succeeds once capacity is raised |
 | Concurrency | N threads with the same key give exactly one claim; N threads with different keys and capacity K give exactly K claims; a cancel racing a claim leaves the claimed count correct |
-| Key expiry | With an injected clock: an in-progress key is kept before 1 minute and removed after it; a key that made a claim is never removed |
+| Key expiry | With an injected clock: an in-progress key is kept before 1 minute and removed after it; a key that made a claim is never removed; a request that hung past the timeout and wakes after its retry claimed replays that claim |
 | Cancellation | Tickets return to the ticket type; cancelling twice changes nothing; 404 unknown claim; cancelling after the ticket type is deleted; a replay after cancelling shows `CONFIRMED` |
 | Availability | Correct numbers before and after claims and cancellations; `remaining` 0 when oversold; 404 unknown event or ticket type |
 | Unchanged behaviour | A 404 body has no `code` or `remaining` key; the 12 existing tests stay green |
@@ -265,9 +270,5 @@ Hand-computed expected values; every test starts from the starter's sample data.
   them.
 - A hung request blocks its key for up to the timeout plus one cleanup interval (90 seconds
   by default).
-- If a hung request wakes up and saves its claim after its key was removed and a retry has
-  already claimed, the buyer holds two claims for one key. This is the price of any time
-  limit on unfinished keys; without one, a hung request would block its buyer for ever. A
-  claim takes milliseconds, so a request has to stall for over a minute first.
 - Lock objects for deleted ticket types stay in memory. They are a few bytes each and are
   never used again.
