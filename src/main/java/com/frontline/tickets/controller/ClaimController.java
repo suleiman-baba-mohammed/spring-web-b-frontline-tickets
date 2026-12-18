@@ -74,7 +74,9 @@ public class ClaimController {
     public List<ClaimResponse> listForEvent(@PathVariable Long eventId) { return service.listForEvent(eventId); }
 
     @GetMapping("/claims")
-    @Operation(summary = "List all claims, or one buyer's claims (name matched ignoring case and outer spaces)")
+    @Operation(summary = "List all claims, or one buyer's claims (name matched ignoring case and outer spaces)",
+            description = "Shows buyer names. The API has no sign-in yet; once it does, this list is for event "
+                    + "staff only.")
     @ApiResponse(responseCode = "200", description = "The matching claims")
     public List<ClaimResponse> list(@RequestParam(required = false) String buyerName) {
         return service.list(buyerName);

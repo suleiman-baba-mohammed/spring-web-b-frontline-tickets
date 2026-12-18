@@ -749,6 +749,7 @@
           "Claims"
         ],
         "summary": "List all claims, or one buyer's claims (name matched ignoring case and outer spaces)",
+        "description": "Shows buyer names. The API has no sign-in yet; once it does, this list is for event staff only.",
         "operationId": "list_2",
         "parameters": [
           {
