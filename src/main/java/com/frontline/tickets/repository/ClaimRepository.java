@@ -22,16 +22,17 @@ public class ClaimRepository {
     }
 
     public List<Claim> findByEventId(Long eventId) {
-        return findAll().stream().filter(c -> c.getEventId().equals(eventId)).toList();
+        return findAll().stream().filter(claim -> claim.getEventId().equals(eventId)).toList();
     }
 
     public List<Claim> findByBuyerNameIgnoringCase(String buyerName) {
-        return findAll().stream().filter(c -> c.getBuyerName().equalsIgnoreCase(buyerName)).toList();
+        return findAll().stream().filter(claim -> claim.getBuyerName().equalsIgnoreCase(buyerName)).toList();
     }
 
     public int claimedQuantity(Long ticketTypeId) {
         return store.values().stream()
-                .filter(c -> c.getTicketTypeId().equals(ticketTypeId) && c.getStatus() == ClaimStatus.CONFIRMED)
+                .filter(claim -> claim.getTicketTypeId().equals(ticketTypeId))
+                .filter(claim -> claim.getStatus() == ClaimStatus.CONFIRMED)
                 .mapToInt(Claim::getQuantity)
                 .sum();
     }
@@ -39,14 +40,14 @@ public class ClaimRepository {
     public Optional<Claim> findById(Long id) { return Optional.ofNullable(store.get(id)); }
 
     public Optional<Claim> findByIdempotencyKey(String idempotencyKey) {
-        return store.values().stream().filter(c -> c.getIdempotencyKey().equals(idempotencyKey)).findFirst();
+        return store.values().stream().filter(claim -> claim.getIdempotencyKey().equals(idempotencyKey)).findFirst();
     }
 
-    public Claim save(Claim c) {
-        Long id = c.getId() != null ? c.getId() : sequence.incrementAndGet();
-        Claim saved = new Claim(id, c.getEventId(), c.getEventName(), c.getTicketTypeId(), c.getTicketTypeName(),
-                c.getUnitPrice(), c.getQuantity(), c.getBuyerName(), c.getStatus(), c.getClaimedAt(),
-                c.getCancelledAt(), c.getIdempotencyKey());
+    public Claim save(Claim claim) {
+        Long id = claim.getId() != null ? claim.getId() : sequence.incrementAndGet();
+        Claim saved = new Claim(id, claim.getEventId(), claim.getEventName(), claim.getTicketTypeId(),
+                claim.getTicketTypeName(), claim.getUnitPrice(), claim.getQuantity(), claim.getBuyerName(),
+                claim.getStatus(), claim.getClaimedAt(), claim.getCancelledAt(), claim.getIdempotencyKey());
         store.put(id, saved);
         return saved;
     }
