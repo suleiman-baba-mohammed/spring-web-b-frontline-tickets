@@ -22,7 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class OpenApiSpecTest {
 
-    private static final Path EXPORTED_SPEC = Path.of("openapi.json");
+    // Maven sets basedir to the project folder; other runners start there anyway.
+    private static final Path EXPORTED_SPEC = Path.of(System.getProperty("basedir", "."), "openapi.json");
 
     @Autowired
     private MockMvc mockMvc;
