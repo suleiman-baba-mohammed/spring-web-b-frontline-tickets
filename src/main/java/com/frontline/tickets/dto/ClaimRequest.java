@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record ClaimRequest(
         @NotNull Long ticketTypeId,
-        @Min(1) int quantity,
+        // Integer, not int: a missing quantity is then reported as missing, not as less than 1.
+        @NotNull @Min(1) Integer quantity,
         @NotBlank @Size(max = 100) String buyerName) {
 }

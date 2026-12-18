@@ -80,6 +80,15 @@ class ClaimApiTest {
     }
 
     @Test
+    void reportsAMissingQuantityAsMissing() throws Exception {
+        mockMvc.perform(post("/api/events/1/claims").header("Idempotency-Key", "ama-claim-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketTypeId\":2,\"buyerName\":\"Ama Mensah\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.quantity").value("must not be null"));
+    }
+
+    @Test
     void refusesAClaimForAnUnknownEvent() throws Exception {
         claim(99, 2, 1, "Ama Mensah").andExpect(status().isNotFound());
     }

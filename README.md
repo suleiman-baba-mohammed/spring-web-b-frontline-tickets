@@ -21,7 +21,7 @@ Needs JDK 21 and Maven.
 
 ```bash
 mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs all 76 tests
+mvn test                 # runs all 77 tests
 ```
 
 The interactive API description is at `http://localhost:8080/swagger-ui.html`.
@@ -108,7 +108,7 @@ files). Six existing source files were changed, each by adding to it:
 | Class | Tests | Covers |
 | --- | --- | --- |
 | `EventApiTest`, `TicketTypeApiTest` | 12 | The starter's tests, unchanged |
-| `ClaimApiTest` | 14 | Creating and reading claims, the stored snapshot, 400, 404 and 422 |
+| `ClaimApiTest` | 15 | Creating and reading claims, the stored snapshot, 400, 404 and 422 |
 | `ClaimCapacityTest` | 7 | The last ticket, sold out with `remaining`, all or nothing, the maximum quantity, a capacity cut |
 | `ClaimRetryTest` | 11 | Replays, a reused key, key validation, keys released after a failure |
 | `ClaimKeyReleaseTest` | 1 | An unexpected error while saving still releases the key |
